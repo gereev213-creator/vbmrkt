@@ -1,4 +1,5 @@
 import type { Comment, Project } from "./data";
+import { getTelegramInitData } from "./telegram";
 
 export type TelegramProfile = {
   id: number;
@@ -11,7 +12,7 @@ export type TelegramProfile = {
 const apiUrl = import.meta.env.VITE_TELEGRAM_API_URL?.replace(/\/+$/, "");
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const initData = window.Telegram?.WebApp?.initData;
+  const initData = getTelegramInitData();
   if (!initData) throw new Error("Откройте приложение через Telegram-бота");
   if (!apiUrl) throw new Error("Сервер приложения не настроен");
 

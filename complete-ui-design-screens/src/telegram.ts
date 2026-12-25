@@ -16,13 +16,22 @@ type TelegramEventData = { title?: string; amount?: number };
 
 const apiUrl = import.meta.env.VITE_TELEGRAM_API_URL?.replace(/\/+$/, "");
 
+export function getTelegramInitData() {
+  const initData = window.Telegram?.WebApp?.initData;
+  if (initData) return initData;
+
+  const url = new URL(window.location.href);
+  const hashParams = new URLSearchParams(url.hash.slice(1));
+  return url.searchParams.get("tgWebAppData") ?? hashParams.get("tgWebAppData") ?? "";
+}
+
 export function initializeTelegramMiniApp() {
   window.Telegram?.WebApp?.ready();
   window.Telegram?.WebApp?.expand();
 }
 
 export async function notifyTelegram(event: TelegramEvent, data: TelegramEventData = {}) {
-  const initData = window.Telegram?.WebApp?.initData;
+  const initData = getTelegramInitData();
   if (!initData) return;
   if (!apiUrl) throw new Error("Telegram notification service is not configured");
 
