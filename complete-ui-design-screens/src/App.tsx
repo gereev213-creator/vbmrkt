@@ -20,13 +20,19 @@ type Route =
 function useFrame() {
   const calc = () => {
     const desktop = window.innerWidth > 500;
-    return { height: desktop ? Math.min(878, window.innerHeight - 32) : window.innerHeight, desktop };
+    const webApp = window.Telegram?.WebApp;
+    const viewportHeight = webApp?.viewportStableHeight || webApp?.viewportHeight || window.innerHeight;
+    return { height: desktop ? Math.min(878, viewportHeight - 32) : viewportHeight, desktop };
   };
   const [frame, setFrame] = useState(calc);
   useEffect(() => {
     const on = () => setFrame(calc());
     window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
+    window.Telegram?.WebApp?.onEvent("viewportChanged", on);
+    return () => {
+      window.removeEventListener("resize", on);
+      window.Telegram?.WebApp?.offEvent("viewportChanged", on);
+    };
   }, []);
   return frame;
 }
@@ -186,7 +192,7 @@ export default function App() {
         <div className="noscroll flex min-h-0 flex-1 flex-col items-center gap-[10px] overflow-y-auto pb-28">
           {list.map((p) => card(p, market))}
           {!list.length && (
-            <div className="mt-[110px] w-[250px] text-center">
+            <div className="mt-[clamp(24px,12vh,110px)] w-[calc(100%-30px)] max-w-[250px] text-center">
               <img src={search} alt="" className="size-5" />
               <h2 className="mb-2 mt-4 text-sm font-bold">{projects.length ? "Ничего не найдено" : "Пока нет проектов"}</h2>
               <p className="mb-3 text-sm leading-[18px] text-muted">{projects.length ? "Попробуйте изменить запрос или сбросить фильтры." : "Разместите первый проект в этом разделе."}</p>

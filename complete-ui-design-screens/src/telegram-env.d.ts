@@ -9,8 +9,12 @@ interface TelegramWebApp {
       photo_url?: string;
     };
   };
+  viewportHeight: number;
+  viewportStableHeight: number;
   ready(): void;
   expand(): void;
+  onEvent(eventType: "viewportChanged", eventHandler: () => void): void;
+  offEvent(eventType: "viewportChanged", eventHandler: () => void): void;
 }
 
 interface Window {

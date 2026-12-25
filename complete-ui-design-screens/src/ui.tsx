@@ -67,7 +67,7 @@ export function Card({ p, market, saved, liked, onOpen, onSave, onLike, onCommen
     <article onClick={onOpen} className={`relative h-[273px] w-[calc(100%-30px)] max-w-[360px] shrink-0 cursor-pointer rounded-[20px] ${p.boost ? "grad-border shadow-[0_15px_25px_rgba(255,120,168,0.1)]" : "border-2 border-transparent bg-white shadow-card"}`}>
       {/* координаты из макета, с поправкой на рамку 2px */}
       <span className="absolute left-[11px] top-[11px] grid size-[30px] place-items-center rounded-full bg-soft text-sm font-bold uppercase">{p.author[0]}</span>
-      <button onClick={(e) => { e.stopPropagation(); onAuthor(); }} className="absolute left-[49px] top-[17px] text-sm font-bold uppercase leading-[18px]">@{p.author}</button>
+      <button onClick={(e) => { e.stopPropagation(); onAuthor(); }} className="absolute left-[49px] right-[48px] top-[17px] truncate text-left text-sm font-bold uppercase leading-[18px]">@{p.author}</button>
       <span className="absolute right-[7px] top-[11px]">
         {p.boost ? <Coin /> : <Bookmark saved={saved} onClick={onSave} />}
       </span>
@@ -112,7 +112,7 @@ export function Nav({ tab, onTab }: { tab: Tab; onTab: (t: Tab) => void }) {
           const active = tab === id;
           const filter = active ? (dark ? "none" : "brightness(0)") : dark ? "brightness(0) invert(1)" : "none";
           return (
-            <button key={id} aria-label={label} aria-current={active} onClick={() => onTab(id)} className={`grid h-12 w-[79px] place-items-center rounded-full ${active ? "bg-white" : ""}`}>
+            <button key={id} aria-label={label} aria-current={active} onClick={() => onTab(id)} className={`grid h-12 min-w-0 flex-1 place-items-center rounded-full ${active ? "bg-white" : ""}`}>
               <img src={icon} alt="" className="size-[21px]" style={{ filter }} />
             </button>
           );

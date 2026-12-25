@@ -12,7 +12,8 @@
   --shadow-card: 0 15px 25px rgb(0 0 0 / 0.03);
 }
 
-body { margin: 0; background: #2c2c2c; color: #060606; font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+html, body, #root { width: 100%; min-width: 0; }
+body { margin: 0; overflow-x: hidden; background: #2c2c2c; color: #060606; font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; transition: transform .12s, opacity .12s; }
 button:active { transform: scale(.97); }
 input, textarea { outline: none; font-family: inherit; }

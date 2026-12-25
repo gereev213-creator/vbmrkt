@@ -21,8 +21,8 @@ const Scroll = ({ children, className = "" }: { children: ReactNode; className?:
 
 const Section = ({ title, action, onClick }: { title: ReactNode; action: string; onClick: () => void }) => (
   <div className="flex items-center justify-between px-[15px]">
-    <h2 className="m-0 flex items-center gap-1 text-base font-bold">{title}</h2>
-    <button onClick={onClick} className="flex items-center gap-1 text-sm font-bold text-muted">{action}<Chevron /></button>
+    <h2 className="m-0 flex min-w-0 items-center gap-1 text-base font-bold">{title}</h2>
+    <button onClick={onClick} className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-bold text-muted">{action}<Chevron /></button>
   </div>
 );
 
@@ -30,10 +30,10 @@ const Section = ({ title, action, onClick }: { title: ReactNode; action: string;
 export function Home(props: { onAdd: () => void; onHome: () => void; onTop: () => void; onBoost: () => void; onNew: () => void; boosted: ReactNode; fresh: ReactNode }) {
   return (
     <Scroll className="pb-28">
-      <div className="flex h-[104px] items-start justify-between px-[17px] pt-[27px]">
-        <button onClick={props.onHome} className="flex h-[50px] items-center gap-1">
-          <span className="size-[50px] overflow-hidden"><LogoMark /></span>
-          <span className="bg-gradient-to-r from-[#ffc738] via-[#ff78a8] to-[#9fb5ff] bg-clip-text text-2xl font-black text-transparent">ВАЙБМАРКЕТ</span>
+      <div className="flex h-[104px] min-w-0 items-start justify-between px-[17px] pt-[27px]">
+        <button onClick={props.onHome} className="flex h-[50px] min-w-0 items-center gap-1">
+          <span className="size-[50px] shrink-0 overflow-hidden"><LogoMark /></span>
+          <span className="truncate bg-gradient-to-r from-[#ffc738] via-[#ff78a8] to-[#9fb5ff] bg-clip-text text-[clamp(16px,6vw,24px)] font-black text-transparent">ВАЙБМАРКЕТ</span>
         </button>
         <PlusButton onClick={props.onAdd} />
       </div>
@@ -43,7 +43,7 @@ export function Home(props: { onAdd: () => void; onHome: () => void; onTop: () =
       <div className="flex justify-center gap-[6px] py-3">
         <i className="size-[7px] rounded-full bg-[#ff78a8]" /><i className="size-[7px] rounded-full bg-muted" /><i className="size-[7px] rounded-full bg-muted" />
       </div>
-      <Section title={<img src={bust} alt="Вай Буст" className="-ml-1 h-[31px]" />} action="Хочу тоже" onClick={props.onBoost} />
+      <Section title={<img src={bust} alt="Вай Буст" className="-ml-1 h-[clamp(24px,8vw,31px)] w-auto shrink-0" />} action="Хочу тоже" onClick={props.onBoost} />
       <div className="mt-3 flex flex-col items-center gap-[10px]">{props.boosted}</div>
       <div className="mt-4"><Section title="Новое сегодня" action="Все" onClick={props.onNew} /></div>
       <div className="mt-3 flex flex-col items-center gap-[10px]">{props.fresh}</div>
@@ -332,10 +332,10 @@ export function Boost({ onBack }: { onBack: () => void }) {
   const tile = "rounded-3xl p-5 text-base font-bold leading-5 shadow-card h-[99px] box-border flex items-end";
   return (
     <>
-      <Header title={<span className="flex items-center gap-2">Вай<img src={busth} alt="Буст" className="h-[30px]" /></span>} left={<Back onClick={onBack} />} />
+      <Header title={<span className="flex min-w-0 items-center gap-2 truncate">Вай<img src={busth} alt="Буст" className="h-[clamp(22px,8vw,30px)] w-auto shrink-0" /></span>} left={<Back onClick={onBack} />} />
       <Scroll>
         <div className="flex min-h-full flex-col px-4">
-          <img src={boost} alt="Выведи свой проект в топ" className="h-[200px] w-full max-w-[358px] shrink-0 rounded-[23px]" />
+          <img src={boost} alt="Выведи свой проект в топ" className="mx-auto box-border h-auto max-h-[200px] w-[calc(100%-32px)] max-w-[358px] shrink-0 rounded-[23px] object-contain" />
           <div className={`${tile} mt-[19px] shrink-0 !items-center bg-ink pr-20 text-white`}>Уникальное оформление проекта</div>
           <div className="mt-[10px] grid shrink-0 grid-cols-2 gap-[10px]">
             <div className={`${tile} bg-white`}>Дополнительный трафик</div>
