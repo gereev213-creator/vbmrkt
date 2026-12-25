@@ -33,8 +33,13 @@ jobs:
       - name: Install dependencies
         working-directory: complete-ui-design-screens
         run: npm ci
+      - name: Typecheck
+        working-directory: complete-ui-design-screens
+        run: npm run typecheck
       - name: Build
         working-directory: complete-ui-design-screens
+        env:
+          VITE_TELEGRAM_API_URL: ${{ vars.VITE_TELEGRAM_API_URL }}
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

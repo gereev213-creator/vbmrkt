@@ -5,6 +5,7 @@ import { applyFilters, defaultFilters, initialComments, initialProjects, type Co
 import { Back, Card, Chips, Header, LogoButton, Nav, PlusButton, Primary, type Tab } from "./ui";
 import { Add, Boost, Comments, Form, Home, Pay, Profile, ProjectScreen, Thanks, emptyDraft, type Draft, type SavedDraft } from "./screens";
 import { Author, Balance, MyProjects, Purchases, type Withdrawal } from "./extra";
+import { initializeTelegramMiniApp, notifyTelegram, type TelegramEvent } from "./telegram";
 
 type Route =
   | { name: Tab | "favorites" | "add" | "boost" | "mine" | "purchases" | "balance" }
@@ -74,6 +75,17 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
+    initializeTelegramMiniApp();
+  }, []);
+
+  const notify = (event: TelegramEvent, data: { title?: string; amount?: number } = {}) => {
+    void notifyTelegram(event, data).catch((error: unknown) => {
+      console.error("Telegram notification failed:", error);
+      setToast("Действие сохранено, но уведомление в Telegram не отправлено");
+    });
+  };
+
+  useEffect(() => {
     const on = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSheet(false);
       if (e.key === "/" && !(e.target as HTMLElement).matches("input,textarea") && searchRef.current) {
@@ -93,6 +105,7 @@ export default function App() {
   const newForm = (market: boolean) => push({ name: "form", market, draft: { ...emptyDraft, id: Date.now(), market } });
   const saveDraft = (d: Draft, id: number, market: boolean) => {
     setDrafts((l) => [{ ...d, id, market }, ...l.filter((x) => x.id !== id)]);
+    notify("draft_saved", { title: d.title });
     back();
     setToast("Черновик сохранён");
   };
@@ -101,8 +114,17 @@ export default function App() {
   const card = (p: Project, market: boolean) => (
     <Card key={p.id} p={{ ...p, comments: commentsFor(p.id).length }} market={market} saved={saved.includes(p.id)} liked={liked.includes(p.id)}
       onOpen={() => push({ name: "project", id: p.id, market })}
-      onSave={() => { setSaved((s) => toggle(s, p.id)); setToast(saved.includes(p.id) ? "Убрано из избранного" : "Добавлено в избранное"); }}
-      onLike={() => setLiked((s) => toggle(s, p.id))}
+      onSave={() => {
+        const savedBefore = saved.includes(p.id);
+        setSaved((s) => toggle(s, p.id));
+        setToast(savedBefore ? "Убрано из избранного" : "Добавлено в избранное");
+        notify(savedBefore ? "favorite_removed" : "favorite_added", { title: p.title });
+      }}
+      onLike={() => {
+        const likedBefore = liked.includes(p.id);
+        setLiked((s) => toggle(s, p.id));
+        notify(likedBefore ? "like_removed" : "like_added", { title: p.title });
+      }}
       onComments={() => push({ name: "comments", id: p.id })}
       onAuthor={() => openAuthor(p.author)} />
   );
@@ -113,15 +135,19 @@ export default function App() {
       // id опубликованного проекта совпадает с id черновика
       setDrafts((l) => l.filter((d) => d.id !== r.publish!.id));
       setActivity((a) => [`Проект «${r.publish!.title}» опубликован`, ...a]);
+      notify("project_published", { title: r.publish.title });
     }
     if (r.buy) {
       setBought((b) => [...b, r.buy!]);
-      setActivity((a) => [`Вы купили «${projects.find((p) => p.id === r.buy)!.title}»`, ...a]);
+      const purchased = projects.find((p) => p.id === r.buy)!;
+      setActivity((a) => [`Вы купили «${purchased.title}»`, ...a]);
+      notify("purchase_completed", { title: purchased.title });
     }
     if (r.boost) {
       const mine = projects.find((p) => p.author === "cuesoul" && !p.boost) ?? projects.find((p) => p.author === "cuesoul")!;
       setProjects((l) => l.map((p) => (p.id === mine.id ? { ...p, boost: true } : p)));
       setActivity((a) => [`«${mine.title}» выведен в топ`, ...a]);
+      notify("boost_activated", { title: mine.title });
     }
     setStack((s) => [s[0], { name: "thanks", bought: !!r.buy }]);
   };
@@ -206,13 +232,24 @@ export default function App() {
         const list = commentsFor(id);
         const p = projects.find((x) => x.id === id)!;
         return <Comments p={p} list={list} onBack={back} onAuthor={() => openAuthor(p.author)}
-          onAdd={(text) => setComments((c) => ({ ...c, [id]: [{ id: Date.now(), name: "CUESOUL", color: "#b69cff", time: "СЕЙЧАС", text, likes: 0 }, ...list] }))}
-          onLike={(cid) => setComments((c) => ({ ...c, [id]: list.map((x) => (x.id === cid ? { ...x, liked: !x.liked } : x)) }))} />;
+          onAdd={(text) => {
+            setComments((c) => ({ ...c, [id]: [{ id: Date.now(), name: "CUESOUL", color: "#b69cff", time: "СЕЙЧАС", text, likes: 0 }, ...list] }));
+            notify("comment_added", { title: p.title });
+          }}
+          onLike={(cid) => {
+            const likedBefore = list.find((comment) => comment.id === cid)?.liked ?? false;
+            setComments((c) => ({ ...c, [id]: list.map((x) => (x.id === cid ? { ...x, liked: !x.liked } : x)) }));
+            notify(likedBefore ? "comment_unliked" : "comment_liked", { title: p.title });
+          }} />;
       }
       case "add": return <Add drafts={drafts} onBack={back} onPick={newForm} onDraft={(d) => push({ name: "form", market: d.market, draft: d })} onRemove={(id) => setDrafts((l) => l.filter((d) => d.id !== id))} />;
       case "mine": return <MyProjects onBack={back} onAdd={add} cards={projects.filter(isMine).map((p) => card(p, p.market))} />;
       case "purchases": return <Purchases list={projects.filter((p) => bought.includes(p.id))} onBack={back} onOpen={(id) => push({ name: "project", id, market: true })} onMarket={() => reset("market")} />;
-      case "balance": return <Balance withdrawals={withdrawals} onBack={back} onWithdraw={(sum) => { setWithdrawals((l) => [{ id: Date.now(), sum }, ...l]); setToast("Заявка на вывод создана"); }} />;
+      case "balance": return <Balance withdrawals={withdrawals} onBack={back} onWithdraw={(sum) => {
+        setWithdrawals((l) => [{ id: Date.now(), sum }, ...l]);
+        setToast("Заявка на вывод создана");
+        notify("withdrawal_requested", { amount: sum });
+      }} />;
       case "author": return <Author name={route.author} onBack={back} onHome={() => reset("home")} cards={projects.filter((p) => p.author === route.author).map((p) => card(p, p.market))} />;
       case "pay": return <Pay price={route.price} onBack={back}
         what={route.boost ? "Буст проекта в топ" : route.publish ? `Размещение проекта «${route.publish.title}»` : `Проект «${projects.find((p) => p.id === route.buy)?.title}»`} onPay={() => pay(route)} />;
