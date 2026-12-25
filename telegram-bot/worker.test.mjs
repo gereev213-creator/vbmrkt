@@ -123,6 +123,10 @@ test("rejects unsigned requests and requests from unexpected origins", async () 
   const { db } = mockDatabase();
   const unsigned = await worker.fetch(request("/api/bootstrap", { initData: "" }), env(db));
   assert.equal(unsigned.status, 401);
+  assert.equal((await unsigned.json()).error, "Telegram не передал данные запуска. Откройте приложение кнопкой в чате бота.");
+  const invalidSignature = await worker.fetch(request("/api/bootstrap", { initData: "auth_date=1&user=%7B%7D&hash=0000000000000000000000000000000000000000000000000000000000000000" }), env(db));
+  assert.equal(invalidSignature.status, 401);
+  assert.match((await invalidSignature.json()).error, /Подпись Telegram/);
   const foreignOrigin = await worker.fetch(request("/api/bootstrap", { origin: "https://example.com" }), env(db));
   assert.equal(foreignOrigin.status, 403);
 });

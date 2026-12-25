@@ -82,8 +82,17 @@ async function authenticatedUser(request, env) {
   let user;
   try {
     user = await verifyTelegramInitData(initData, env.TELEGRAM_BOT_TOKEN);
-  } catch {
-    throw new HttpError(401, "Откройте приложение через Telegram-бота");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "";
+    const message = reason === "Telegram authorization data is missing"
+      ? "Telegram не передал данные запуска. Откройте приложение кнопкой в чате бота."
+      : reason === "Telegram authorization data has expired"
+        ? "Данные запуска Telegram устарели. Закройте приложение и откройте его снова."
+        : reason.includes("hash")
+          ? "Подпись Telegram не прошла проверку. Убедитесь, что приложение открыто из нужного бота."
+          : "Telegram не передал корректные данные профиля.";
+    console.error("Telegram Mini App authorization rejected:", reason || "Unknown error");
+    throw new HttpError(401, message);
   }
 
   const db = getDatabase(env);

@@ -13,7 +13,7 @@ const apiUrl = import.meta.env.VITE_TELEGRAM_API_URL?.replace(/\/+$/, "");
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const initData = getTelegramInitData();
-  if (!initData) throw new Error("Откройте приложение через Telegram-бота");
+  if (!initData) throw new Error("Telegram не передал данные запуска. Откройте приложение кнопкой в чате бота.");
   if (!apiUrl) throw new Error("Сервер приложения не настроен");
 
   const headers = new Headers(options.headers);
