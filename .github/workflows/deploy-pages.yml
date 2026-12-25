@@ -39,7 +39,7 @@ jobs:
       - name: Build
         working-directory: complete-ui-design-screens
         env:
-          VITE_TELEGRAM_API_URL: ${{ vars.VITE_TELEGRAM_API_URL }}
+          VITE_TELEGRAM_API_URL: ${{ vars.VITE_TELEGRAM_API_URL || 'https://vbmrkt-telegram-bot.gereev213.workers.dev' }}
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

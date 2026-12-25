@@ -47,10 +47,10 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
       - name: Register Telegram webhook and menu
-        if: ${{ steps.secrets-check.outputs.configured == 'true' && vars.VITE_TELEGRAM_API_URL != '' }}
+        if: steps.secrets-check.outputs.configured == 'true'
         env:
           TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
-          WORKER_URL: ${{ vars.VITE_TELEGRAM_API_URL }}
+          WORKER_URL: ${{ vars.VITE_TELEGRAM_API_URL || 'https://vbmrkt-telegram-bot.gereev213.workers.dev' }}
         run: |
           curl --fail-with-body --silent --show-error \
             --request POST "$WORKER_URL/setup" \
