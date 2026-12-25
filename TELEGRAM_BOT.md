@@ -4,7 +4,7 @@ The Telegram bot runs as a Cloudflare Worker on the free plan. The GitHub Pages 
 
 ## Configure Cloudflare
 
-1. Create a Cloudflare API token with **Workers Scripts: Edit** and **D1: Edit** permissions. Add it and your Cloudflare account ID to this repository under **Settings → Secrets and variables → Actions → Secrets** as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The deployment workflow creates or reuses the D1 database and applies its migrations automatically.
+1. Create a Cloudflare API token with **Workers Scripts: Edit** and **D1: Edit** permissions. Add it and your Cloudflare account ID to this repository under **Settings → Secrets and variables → Actions → Secrets** as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Create a D1 database named `vbmrkt-marketplace` in Cloudflare before running the deployment workflow; the workflow applies its migrations and deploys the Worker.
 2. Create a bot with [@BotFather](https://t.me/BotFather). Add its token as the GitHub Actions secret `TELEGRAM_BOT_TOKEN`. Create a random webhook secret using only letters, numbers, underscores, or hyphens, and add it as `TELEGRAM_WEBHOOK_SECRET`. Never put either value in source code or chat.
 3. Run **Deploy Telegram Worker**. The workflow deploys the Worker, stores the bot credentials as Cloudflare Worker secrets, and registers the webhook, commands, and menu button. If it ran before the secrets were added, it safely skips deployment; rerun it after adding them.
 4. In **Settings → Pages**, select **GitHub Actions** as the source, then run **Deploy to GitHub Pages**. The known Worker URL is configured in the workflow; no separate GitHub variable is required.
