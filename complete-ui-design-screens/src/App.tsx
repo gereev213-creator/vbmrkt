@@ -22,7 +22,7 @@ function useFrame() {
     const desktop = window.innerWidth > 500;
     const webApp = window.Telegram?.WebApp;
     const viewportHeight = webApp?.viewportStableHeight || webApp?.viewportHeight || window.innerHeight;
-    return { height: desktop ? Math.min(878, viewportHeight - 32) : viewportHeight, desktop };
+    return { height: desktop ? Math.min(878, viewportHeight - 32) : viewportHeight, desktop, telegram: !!webApp };
   };
   const [frame, setFrame] = useState(calc);
   useEffect(() => {
@@ -293,7 +293,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh items-center justify-center">
-      <main style={{ height: frame.height }} className={`app-frame relative flex w-full max-w-[390px] flex-col overflow-hidden bg-page ${frame.desktop ? "rounded-[32px] shadow-2xl" : ""}`}>
+      <main style={{ height: frame.height, maxWidth: frame.telegram ? 600 : 390 }} className={`app-frame relative flex w-full flex-col overflow-hidden bg-page ${frame.desktop ? "rounded-[32px] shadow-2xl" : ""}`}>
         {/* key сбрасывает прокрутку при смене экрана */}
         <div key={stack.length + route.name} className="anim-fade flex min-h-0 flex-1 flex-col">
           {route.name !== "form" && screen()}
