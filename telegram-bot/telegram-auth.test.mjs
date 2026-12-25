@@ -20,16 +20,16 @@ function signedInitData(userId = 1234) {
   return params.toString();
 }
 
-test("validates signed Telegram Mini App data", () => {
-  assert.deepEqual(verifyTelegramInitData(signedInitData(), token, now), { id: 1234 });
+test("validates signed Telegram Mini App data", async () => {
+  assert.deepEqual(await verifyTelegramInitData(signedInitData(), token, now), { id: 1234 });
 });
 
-test("rejects tampered and expired Telegram data", () => {
+test("rejects tampered and expired Telegram data", async () => {
   const tampered = new URLSearchParams(signedInitData());
   tampered.set("user", JSON.stringify({ id: 9999 }));
-  assert.throws(() => verifyTelegramInitData(tampered.toString(), token, now), /hash does not match/);
-  assert.throws(() => verifyTelegramInitData(signedInitData(), token, now + 86_401), /expired/);
-  assert.throws(() => verifyTelegramInitData(`${signedInitData()}&user=duplicate`, token, now), /duplicate fields/);
+  await assert.rejects(verifyTelegramInitData(tampered.toString(), token, now), /hash does not match/);
+  await assert.rejects(verifyTelegramInitData(signedInitData(), token, now + 86_401), /expired/);
+  await assert.rejects(verifyTelegramInitData(`${signedInitData()}&user=duplicate`, token, now), /duplicate fields/);
 });
 
 test("builds notifications for app events and rejects unknown events", () => {

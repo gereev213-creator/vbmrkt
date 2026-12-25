@@ -1,0 +1,10 @@
+name = "vbmrkt-telegram-bot"
+main = "telegram-bot/worker.mjs"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+[vars]
+WEB_APP_URL = "https://gereev213-creator.github.io/vbmrkt/"
+
+[observability]
+enabled = true

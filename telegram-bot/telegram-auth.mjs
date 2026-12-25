@@ -1,8 +1,29 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-
 const MAX_AUTH_AGE_SECONDS = 60 * 60 * 24;
+const encoder = new TextEncoder();
 
-export function verifyTelegramInitData(initData, botToken, nowSeconds = Math.floor(Date.now() / 1000)) {
+async function hmacSha256(key, data) {
+  const cryptoKey = await crypto.subtle.importKey(
+    "raw",
+    key,
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  return new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, data));
+}
+
+const toHex = (bytes) => [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+function constantTimeEqual(left, right) {
+  if (left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index += 1) {
+    difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  }
+  return difference === 0;
+}
+
+export async function verifyTelegramInitData(initData, botToken, nowSeconds = Math.floor(Date.now() / 1000)) {
   if (typeof initData !== "string" || !initData || typeof botToken !== "string" || !botToken) {
     throw new Error("Telegram authorization data is missing");
   }
@@ -22,11 +43,10 @@ export function verifyTelegramInitData(initData, botToken, nowSeconds = Math.flo
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, value]) => `${key}=${value}`)
     .join("\n");
-  const secretKey = createHmac("sha256", "WebAppData").update(botToken).digest();
-  const expectedHash = createHmac("sha256", secretKey).update(dataCheckString).digest();
-  const actualHash = Buffer.from(suppliedHash, "hex");
+  const secretKey = await hmacSha256(encoder.encode("WebAppData"), encoder.encode(botToken));
+  const expectedHash = toHex(await hmacSha256(secretKey, encoder.encode(dataCheckString)));
 
-  if (actualHash.length !== expectedHash.length || !timingSafeEqual(actualHash, expectedHash)) {
+  if (!constantTimeEqual(suppliedHash.toLowerCase(), expectedHash)) {
     throw new Error("Telegram authorization hash does not match");
   }
 
