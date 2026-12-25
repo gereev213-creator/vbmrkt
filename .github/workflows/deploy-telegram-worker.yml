@@ -60,6 +60,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.177.0"
           command: d1 migrations apply vbmrkt-marketplace --remote
       - name: Deploy Cloudflare Worker
         if: steps.secrets-check.outputs.configured == 'true'
@@ -67,6 +68,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.177.0"
           command: deploy
           secrets: |
             TELEGRAM_BOT_TOKEN
