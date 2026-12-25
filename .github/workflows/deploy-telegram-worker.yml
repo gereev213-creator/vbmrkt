@@ -41,18 +41,32 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_NAME: vbmrkt-marketplace
         run: |
-          response="$(curl --fail-with-body --silent --show-error \
+          response="$(curl --silent --show-error --write-out $'\n%{http_code}' \
             --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database")"
+          status="$(tail -n 1 <<< "$response")"
+          response="$(sed '$d' <<< "$response")"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            details="$(jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ")' <<< "$response")"
+            echo "Cloudflare D1 list request failed (HTTP $status): ${details:-no error details returned}"
+            exit 1
+          fi
           database_id="$(jq -r --arg name "$D1_DATABASE_NAME" \
-            '.result[] | select(.name == $name) | .uuid' <<< "$response" | head -n 1)"
+            '.result[]? | select(.name == $name) | .uuid' <<< "$response" | head -n 1)"
           if [ -z "$database_id" ]; then
-            response="$(curl --fail-with-body --silent --show-error \
+            response="$(curl --silent --show-error --write-out $'\n%{http_code}' \
               --request POST \
               --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
               --header "Content-Type: application/json" \
               --data "{\"name\":\"$D1_DATABASE_NAME\"}" \
               "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database")"
+            status="$(tail -n 1 <<< "$response")"
+            response="$(sed '$d' <<< "$response")"
+            if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+              details="$(jq -r '[.errors[]? | "\(.code): \(.message)"] | join("; ")' <<< "$response")"
+              echo "Cloudflare D1 create request failed (HTTP $status): ${details:-no error details returned}"
+              exit 1
+            fi
             database_id="$(jq -r '.result.uuid // empty' <<< "$response")"
           fi
           if ! [[ "$database_id" =~ ^[0-9a-fA-F-]{36}$ ]]; then
