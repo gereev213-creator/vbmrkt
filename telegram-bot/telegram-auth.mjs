@@ -62,11 +62,17 @@ export async function verifyTelegramInitData(initData, botToken, nowSeconds = Ma
     throw new Error("Telegram user data is invalid");
   }
 
-  if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
+  if (!Number.isSafeInteger(user?.id) || user.id <= 0 || typeof user.first_name !== "string") {
     throw new Error("Telegram user ID is invalid");
   }
 
-  return { id: user.id };
+  return {
+    id: user.id,
+    username: typeof user.username === "string" ? user.username.slice(0, 64) : null,
+    first_name: user.first_name.slice(0, 64),
+    last_name: typeof user.last_name === "string" ? user.last_name.slice(0, 64) : null,
+    photo_url: typeof user.photo_url === "string" ? user.photo_url.slice(0, 2048) : null,
+  };
 }
 
 const cleanText = (value, fallback) => {

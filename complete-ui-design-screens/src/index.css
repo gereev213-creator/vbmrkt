@@ -35,3 +35,8 @@ input:focus-visible, textarea:focus-visible { box-shadow: 0 0 0 1px #b69cff; }
 @keyframes fade { from { opacity: 0; } }
 .anim-sheet { animation: sheet .28s ease-out; }
 .anim-fade { animation: fade .2s; }
+
+.app-frame { max-height: 100dvh; }
+@media (min-width: 501px) {
+  .app-frame { max-height: calc(100dvh - 32px); }
+}

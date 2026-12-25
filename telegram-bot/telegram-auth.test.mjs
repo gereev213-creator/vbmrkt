@@ -21,7 +21,13 @@ function signedInitData(userId = 1234) {
 }
 
 test("validates signed Telegram Mini App data", async () => {
-  assert.deepEqual(await verifyTelegramInitData(signedInitData(), token, now), { id: 1234 });
+  assert.deepEqual(await verifyTelegramInitData(signedInitData(), token, now), {
+    id: 1234,
+    username: null,
+    first_name: "Test",
+    last_name: null,
+    photo_url: null,
+  });
 });
 
 test("rejects tampered and expired Telegram data", async () => {

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import tune from "./assets/i-tune.webp";
 import search from "./assets/i-search.webp";
-import { applyFilters, defaultFilters, initialComments, initialProjects, type Comment, type Filters, type Project } from "./data";
+import { applyFilters, defaultFilters, type Comment, type Filters, type Project } from "./data";
+import { createComment, createProject, loadComments, loadMarketplace, setCommentLike, setProjectFavorite, setProjectLike, type TelegramProfile } from "./api";
 import { Back, Card, Chips, Header, LogoButton, Nav, PlusButton, Primary, type Tab } from "./ui";
 import { Add, Boost, Comments, Form, Home, Pay, Profile, ProjectScreen, Thanks, emptyDraft, type Draft, type SavedDraft } from "./screens";
-import { Author, Balance, MyProjects, Purchases, type Withdrawal } from "./extra";
+import { Author, Balance, MyProjects, Purchases } from "./extra";
 import { initializeTelegramMiniApp, notifyTelegram, type TelegramEvent } from "./telegram";
 
 type Route =
@@ -14,13 +15,12 @@ type Route =
   | { name: "project"; id: number; market: boolean }
   | { name: "comments"; id: number }
   | { name: "form"; market: boolean; draft: SavedDraft }
-  | { name: "pay"; price: number; buy?: number; boost?: boolean; publish?: Project };
+  | { name: "pay"; price: number; buy?: number; boost?: boolean };
 
 function useFrame() {
   const calc = () => {
-    const zoom = Math.min(1, window.innerWidth / 390);
     const desktop = window.innerWidth > 500;
-    return { zoom, height: desktop ? Math.min(878, window.innerHeight - 32) : window.innerHeight / zoom, desktop };
+    return { height: desktop ? Math.min(878, window.innerHeight - 32) : window.innerHeight, desktop };
   };
   const [frame, setFrame] = useState(calc);
   useEffect(() => {
@@ -32,32 +32,28 @@ function useFrame() {
 }
 
 const DRAFTS = "vibemarket-drafts";
-const demoDraft: SavedDraft = { ...emptyDraft, id: 1, market: false, title: "Орбита — трекер привычек" };
 const loadDrafts = (): SavedDraft[] => {
   try {
     const raw = localStorage.getItem(DRAFTS);
-    return raw ? JSON.parse(raw) : [demoDraft];
+    const drafts = raw ? JSON.parse(raw) : [];
+    return Array.isArray(drafts) ? drafts.filter((draft) => draft?.title !== "Орбита — трекер привычек") : [];
   } catch {
-    return [demoDraft];
+    return [];
   }
 };
-const isMine = (p: Project) => p.author === "cuesoul" || p.id === 2;
-
-const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
 export default function App() {
   const frame = useFrame();
   const [stack, setStack] = useState<Route[]>([{ name: "home" }]);
-  const [projects, setProjects] = useState(initialProjects);
-  const [saved, setSaved] = useState<number[]>([]);
-  const [liked, setLiked] = useState<number[]>([]);
-  const [bought, setBought] = useState<number[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [user, setUser] = useState<TelegramProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [comments, setComments] = useState<Record<number, Comment[]>>({});
-  const [activity, setActivity] = useState<string[]>([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
   const [filters, setFilters] = useState({ market: defaultFilters, showcase: defaultFilters });
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState(loadDrafts);
-  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [sheet, setSheet] = useState(false);
   const [toast, setToast] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -76,6 +72,16 @@ export default function App() {
 
   useEffect(() => {
     initializeTelegramMiniApp();
+    void loadMarketplace()
+      .then(({ user: profile, projects: items }) => {
+        setUser(profile);
+        setProjects(items);
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "Не удалось загрузить приложение");
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   const notify = (event: TelegramEvent, data: { title?: string; amount?: number } = {}) => {
@@ -101,7 +107,16 @@ export default function App() {
     try { localStorage.setItem(DRAFTS, JSON.stringify(drafts)); } catch { setToast("Не хватает места для черновика"); }
   }, [drafts]);
 
-  const openAuthor = (author: string) => (author === "cuesoul" ? reset("profile") : push({ name: "author", author }));
+  useEffect(() => {
+    if (route.name !== "comments") return;
+    setCommentsLoading(true);
+    void loadComments(route.id)
+      .then((list) => setComments((current) => ({ ...current, [route.id]: list })))
+      .catch((error: unknown) => setToast(error instanceof Error ? error.message : "Комментарии не загрузились"))
+      .finally(() => setCommentsLoading(false));
+  }, [route.name, route.name === "comments" ? route.id : null]);
+
+  const openAuthor = (author: string) => (projects.some((p) => p.author === author && p.authorId === user?.id) ? reset("profile") : push({ name: "author", author }));
   const newForm = (market: boolean) => push({ name: "form", market, draft: { ...emptyDraft, id: Date.now(), market } });
   const saveDraft = (d: Draft, id: number, market: boolean) => {
     setDrafts((l) => [{ ...d, id, market }, ...l.filter((x) => x.id !== id)]);
@@ -110,59 +125,46 @@ export default function App() {
     setToast("Черновик сохранён");
   };
 
-  const commentsFor = (id: number) => comments[id] ?? (projects.find((p) => p.id === id)!.comments ? initialComments : []);
+  const commentsFor = (id: number) => comments[id] ?? [];
   const card = (p: Project, market: boolean) => (
-    <Card key={p.id} p={{ ...p, comments: commentsFor(p.id).length }} market={market} saved={saved.includes(p.id)} liked={liked.includes(p.id)}
+    <Card key={p.id} p={p} market={market} saved={!!p.saved} liked={!!p.liked}
       onOpen={() => push({ name: "project", id: p.id, market })}
       onSave={() => {
-        const savedBefore = saved.includes(p.id);
-        setSaved((s) => toggle(s, p.id));
-        setToast(savedBefore ? "Убрано из избранного" : "Добавлено в избранное");
-        notify(savedBefore ? "favorite_removed" : "favorite_added", { title: p.title });
+        const saved = !p.saved;
+        void setProjectFavorite(p.id, saved).then(({ saved: isSaved }) => {
+          setProjects((items) => items.map((item) => item.id === p.id ? { ...item, saved: isSaved } : item));
+          setToast(isSaved ? "Добавлено в избранное" : "Убрано из избранного");
+          notify(isSaved ? "favorite_added" : "favorite_removed", { title: p.title });
+        }).catch((error: unknown) => setToast(error instanceof Error ? error.message : "Не удалось обновить избранное"));
       }}
       onLike={() => {
-        const likedBefore = liked.includes(p.id);
-        setLiked((s) => toggle(s, p.id));
-        notify(likedBefore ? "like_removed" : "like_added", { title: p.title });
+        const liked = !p.liked;
+        void setProjectLike(p.id, liked).then((state) => {
+          setProjects((items) => items.map((item) => item.id === p.id ? { ...item, ...state } : item));
+          notify(state.liked ? "like_added" : "like_removed", { title: p.title });
+        }).catch((error: unknown) => setToast(error instanceof Error ? error.message : "Не удалось поставить лайк"));
       }}
       onComments={() => push({ name: "comments", id: p.id })}
       onAuthor={() => openAuthor(p.author)} />
   );
 
-  const pay = (r: Extract<Route, { name: "pay" }>) => {
-    if (r.publish) {
-      setProjects((l) => [r.publish!, ...l]);
-      // id опубликованного проекта совпадает с id черновика
-      setDrafts((l) => l.filter((d) => d.id !== r.publish!.id));
-      setActivity((a) => [`Проект «${r.publish!.title}» опубликован`, ...a]);
-      notify("project_published", { title: r.publish.title });
-    }
-    if (r.buy) {
-      setBought((b) => [...b, r.buy!]);
-      const purchased = projects.find((p) => p.id === r.buy)!;
-      setActivity((a) => [`Вы купили «${purchased.title}»`, ...a]);
-      notify("purchase_completed", { title: purchased.title });
-    }
-    if (r.boost) {
-      const mine = projects.find((p) => p.author === "cuesoul" && !p.boost) ?? projects.find((p) => p.author === "cuesoul")!;
-      setProjects((l) => l.map((p) => (p.id === mine.id ? { ...p, boost: true } : p)));
-      setActivity((a) => [`«${mine.title}» выведен в топ`, ...a]);
-      notify("boost_activated", { title: mine.title });
-    }
-    setStack((s) => [s[0], { name: "thanks", bought: !!r.buy }]);
-  };
-
-  const publish = (d: Draft, id: number, market: boolean) => {
+  const publish = async (d: Draft, id: number, market: boolean) => {
     const price = market ? Number(d.price) : undefined;
     const category = d.category === "ВСЕ" ? "MINI APP" : d.category;
-    push({
-      name: "pay", price: 90,
-      publish: {
-        id, author: "cuesoul", title: d.title.trim(), desc: d.desc, image: d.cover || initialProjects[0].image,
-        tags: [category, d.stack], category, status: d.status === "ТРЕБУЕТ ДОРАБОТКА" ? "ТРЕБУЕТ ДОРАБОТКИ" : d.status,
-        stack: d.stack, price, link: d.link, includes: market ? d.includes : [], rights: market ? d.rights : "", likes: 0, comments: 0, market, showcase: !market,
-      },
-    });
+    try {
+      const project = await createProject({
+        title: d.title.trim(), desc: d.desc.trim(), image: d.cover, tags: [category, d.stack],
+        category, status: d.status === "ТРЕБУЕТ ДОРАБОТКА" ? "ТРЕБУЕТ ДОРАБОТКИ" : d.status,
+        stack: d.stack, price, link: d.link || undefined, includes: market ? d.includes : [],
+        rights: market ? d.rights : "", market, showcase: !market,
+      });
+      setProjects((items) => [project, ...items]);
+      setDrafts((items) => items.filter((draft) => draft.id !== id));
+      notify("project_published", { title: project.title });
+      setStack((items) => [items[0], { name: "thanks" }]);
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : "Не удалось опубликовать проект");
+    }
   };
 
   const renderList = (market: boolean) => {
@@ -186,9 +188,11 @@ export default function App() {
           {!list.length && (
             <div className="mt-[110px] w-[250px] text-center">
               <img src={search} alt="" className="size-5" />
-              <h2 className="mb-2 mt-4 text-sm font-bold">Ничего не найдено</h2>
-              <p className="mb-3 text-sm leading-[18px] text-muted">Попробуйте изменить запрос или сбросить фильтры.</p>
-              <Primary className="!h-11 !w-[196px] !normal-case" onClick={() => { setQuery(""); setFilters((f) => ({ ...f, [key]: defaultFilters })); }}>Сбросить фильтры</Primary>
+              <h2 className="mb-2 mt-4 text-sm font-bold">{projects.length ? "Ничего не найдено" : "Пока нет проектов"}</h2>
+              <p className="mb-3 text-sm leading-[18px] text-muted">{projects.length ? "Попробуйте изменить запрос или сбросить фильтры." : "Разместите первый проект в этом разделе."}</p>
+              <Primary className="!h-11 !w-[196px] !normal-case" onClick={projects.length ? () => { setQuery(""); setFilters((f) => ({ ...f, [key]: defaultFilters })); } : add}>
+                {projects.length ? "Сбросить фильтры" : "Разместить проект"}
+              </Primary>
             </div>
           )}
         </div>
@@ -200,8 +204,8 @@ export default function App() {
     switch (route.name) {
       case "home":
         return <Home onAdd={add} onHome={() => reset("home")} onTop={() => reset("showcase")} onBoost={() => push({ name: "boost" })} onNew={() => reset("market")}
-          boosted={projects.filter((p) => p.boost).slice(0, 1).map((p) => card(p, p.market))}
-          fresh={projects.filter((p) => !p.boost).map((p) => card(p, false))} />;
+          boosted={projects.some((p) => p.boost) ? card(projects.find((p) => p.boost)!, true) : <p className="my-2 text-sm text-muted">Пока нет проектов с бустом.</p>}
+          fresh={projects.some((p) => !p.boost) ? projects.filter((p) => !p.boost).map((p) => card(p, false)) : <p className="my-2 text-sm text-muted">Проектов пока нет. Разместите первый.</p>} />;
       case "market": return renderList(true);
       case "showcase": return renderList(false);
       case "favorites":
@@ -209,51 +213,57 @@ export default function App() {
           <>
             <Header title="Избранное" left={<Back onClick={back} />} />
             <div className="noscroll flex flex-1 flex-col items-center gap-[10px] overflow-y-auto pb-6">
-              {projects.filter((p) => saved.includes(p.id)).map((p) => card({ ...p, boost: false }, p.market))}
-              {!saved.length && <p className="mt-40 w-60 text-center text-sm text-muted">Здесь пока пусто. Нажмите на закладку у проекта, и он появится тут.</p>}
+              {projects.filter((p) => p.saved).map((p) => card({ ...p, boost: false }, p.market))}
+              {!projects.some((p) => p.saved) && <p className="mt-40 w-60 text-center text-sm text-muted">Здесь пока пусто. Нажмите на закладку у проекта, и он появится тут.</p>}
             </div>
           </>
         );
       case "profile":
-        return <Profile projects={projects.filter(isMine)}
-          onPurchases={() => push({ name: "purchases" })} onFavorites={() => push({ name: "favorites" })} onBalance={() => push({ name: "balance" })} activity={activity} onHome={() => reset("home")} onAdd={add}
+        return user ? <Profile user={user} projects={projects.filter((p) => p.authorId === user.id)}
+          onPurchases={() => push({ name: "purchases" })} onFavorites={() => push({ name: "favorites" })} onBalance={() => push({ name: "balance" })} onHome={() => reset("home")} onAdd={add}
           onAll={() => push({ name: "mine" })} onOpen={(id) => push({ name: "project", id, market: false })}
-          onShare={() => { navigator.clipboard?.writeText(location.href).catch(() => {}); setToast("Ссылка на профиль скопирована"); }} />;
+          onShare={() => { navigator.clipboard?.writeText(location.href).catch(() => {}); setToast("Ссылка на профиль скопирована"); }} /> : null;
       case "project": {
         const p = projects.find((x) => x.id === route.id)!;
-        return <ProjectScreen p={p} market={route.market} bought={bought.includes(p.id)} onBack={back}
+        return <ProjectScreen p={p} market={route.market} bought={false} onBack={back}
           onBuy={() => push({ name: "pay", price: p.price ?? 0, buy: p.id })}
           onAuthor={() => openAuthor(p.author)}
-          onGo={() => (p.link && /^https?:\/\//i.test(p.link) ? window.open(p.link, "_blank", "noopener") : setToast("Это демо: ссылка на проект не подключена"))}
+          onGo={() => (p.link && /^https?:\/\//i.test(p.link) ? window.open(p.link, "_blank", "noopener") : setToast("Автор пока не добавил ссылку на проект"))}
           onComments={() => push({ name: "comments", id: p.id })} />;
       }
       case "comments": {
         const id = route.id;
         const list = commentsFor(id);
         const p = projects.find((x) => x.id === id)!;
-        return <Comments p={p} list={list} onBack={back} onAuthor={() => openAuthor(p.author)}
+        return <Comments p={p} list={list} loading={commentsLoading} onBack={back} onAuthor={() => openAuthor(p.author)}
           onAdd={(text) => {
-            setComments((c) => ({ ...c, [id]: [{ id: Date.now(), name: "CUESOUL", color: "#b69cff", time: "СЕЙЧАС", text, likes: 0 }, ...list] }));
-            notify("comment_added", { title: p.title });
+            void createComment(id, text).then((comment) => {
+              setComments((current) => ({ ...current, [id]: [comment, ...(current[id] ?? [])] }));
+              setProjects((items) => items.map((item) => item.id === id ? { ...item, comments: item.comments + 1 } : item));
+              notify("comment_added", { title: p.title });
+            }).catch((error: unknown) => setToast(error instanceof Error ? error.message : "Не удалось отправить комментарий"));
           }}
           onLike={(cid) => {
             const likedBefore = list.find((comment) => comment.id === cid)?.liked ?? false;
-            setComments((c) => ({ ...c, [id]: list.map((x) => (x.id === cid ? { ...x, liked: !x.liked } : x)) }));
-            notify(likedBefore ? "comment_unliked" : "comment_liked", { title: p.title });
+            void setCommentLike(cid, !likedBefore).then((state) => {
+              setComments((current) => ({
+                ...current,
+                [id]: (current[id] ?? []).map((comment) => comment.id === cid
+                  ? { ...comment, ...state }
+                  : comment),
+              }));
+              notify(state.liked ? "comment_liked" : "comment_unliked", { title: p.title });
+            }).catch((error: unknown) => setToast(error instanceof Error ? error.message : "Не удалось поставить лайк"));
           }} />;
       }
       case "add": return <Add drafts={drafts} onBack={back} onPick={newForm} onDraft={(d) => push({ name: "form", market: d.market, draft: d })} onRemove={(id) => setDrafts((l) => l.filter((d) => d.id !== id))} />;
-      case "mine": return <MyProjects onBack={back} onAdd={add} cards={projects.filter(isMine).map((p) => card(p, p.market))} />;
-      case "purchases": return <Purchases list={projects.filter((p) => bought.includes(p.id))} onBack={back} onOpen={(id) => push({ name: "project", id, market: true })} onMarket={() => reset("market")} />;
-      case "balance": return <Balance withdrawals={withdrawals} onBack={back} onWithdraw={(sum) => {
-        setWithdrawals((l) => [{ id: Date.now(), sum }, ...l]);
-        setToast("Заявка на вывод создана");
-        notify("withdrawal_requested", { amount: sum });
-      }} />;
+      case "mine": return <MyProjects onBack={back} onAdd={add} cards={projects.filter((p) => p.authorId === user?.id).map((p) => card(p, p.market))} />;
+      case "purchases": return <Purchases list={[]} onBack={back} onOpen={() => {}} onMarket={() => reset("market")} />;
+      case "balance": return <Balance onBack={back} />;
       case "author": return <Author name={route.author} onBack={back} onHome={() => reset("home")} cards={projects.filter((p) => p.author === route.author).map((p) => card(p, p.market))} />;
       case "pay": return <Pay price={route.price} onBack={back}
-        what={route.boost ? "Буст проекта в топ" : route.publish ? `Размещение проекта «${route.publish.title}»` : `Проект «${projects.find((p) => p.id === route.buy)?.title}»`} onPay={() => pay(route)} />;
-      case "boost": return <Boost onBack={back} onBuy={() => push({ name: "pay", price: 990, boost: true })} />;
+        what={route.boost ? "Буст проекта в топ" : `Проект «${projects.find((p) => p.id === route.buy)?.title}»`} />;
+      case "boost": return <Boost onBack={back} />;
       case "thanks": return <Thanks onBack={back} onHome={() => reset("home")} onPurchases={route.bought ? () => setStack([{ name: "profile" }, { name: "purchases" }]) : undefined} />;
     }
   };
@@ -261,9 +271,23 @@ export default function App() {
   const tab = (["home", "showcase", "market", "profile"] as const).find((t) => t === route.name);
   const key = route.name === "market" ? "market" : "showcase";
 
+  if (loading || loadError) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-page p-6">
+        <main className="w-full max-w-[390px] rounded-[28px] bg-white p-6 text-center shadow-card">
+          <h1 className="m-0 text-xl font-black">ВАЙБМАРКЕТ</h1>
+          <p role={loadError ? "alert" : "status"} className="my-4 text-sm text-muted">
+            {loading ? "Загружаем приложение…" : loadError}
+          </p>
+          {loadError && <Primary onClick={() => window.location.reload()}>Попробовать снова</Primary>}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-dvh items-center justify-center">
-      <main style={{ zoom: frame.zoom, height: frame.height }} className={`relative flex w-[390px] flex-col overflow-hidden bg-page ${frame.desktop ? "rounded-[32px] shadow-2xl" : ""}`}>
+      <main style={{ height: frame.height }} className={`app-frame relative flex w-full max-w-[390px] flex-col overflow-hidden bg-page ${frame.desktop ? "rounded-[32px] shadow-2xl" : ""}`}>
         {/* key сбрасывает прокрутку при смене экрана */}
         <div key={stack.length + route.name} className="anim-fade flex min-h-0 flex-1 flex-col">
           {route.name !== "form" && screen()}

@@ -34,7 +34,7 @@ export function Header({ title, left, right }: { title: ReactNode; left: ReactNo
   return (
     <header className="flex h-[104px] shrink-0 items-start justify-between px-[17px] pt-[27px]">
       {left}
-      <h1 className="m-0 flex h-[50px] items-center text-2xl font-black uppercase">{title}</h1>
+      <h1 className="m-0 flex h-[50px] min-w-0 max-w-[calc(100%-100px)] items-center truncate text-[clamp(14px,5vw,24px)] font-black uppercase">{title}</h1>
       {right ?? <span className="size-[50px]" />}
     </header>
   );
@@ -64,14 +64,16 @@ type CardProps = { p: Project; market: boolean; saved: boolean; liked: boolean; 
 
 export function Card({ p, market, saved, liked, onOpen, onSave, onLike, onComments, onAuthor }: CardProps) {
   return (
-    <article onClick={onOpen} className={`relative h-[273px] w-[360px] shrink-0 cursor-pointer rounded-[20px] ${p.boost ? "grad-border shadow-[0_15px_25px_rgba(255,120,168,0.1)]" : "border-2 border-transparent bg-white shadow-card"}`}>
+    <article onClick={onOpen} className={`relative h-[273px] w-[calc(100%-30px)] max-w-[360px] shrink-0 cursor-pointer rounded-[20px] ${p.boost ? "grad-border shadow-[0_15px_25px_rgba(255,120,168,0.1)]" : "border-2 border-transparent bg-white shadow-card"}`}>
       {/* координаты из макета, с поправкой на рамку 2px */}
       <span className="absolute left-[11px] top-[11px] grid size-[30px] place-items-center rounded-full bg-soft text-sm font-bold uppercase">{p.author[0]}</span>
       <button onClick={(e) => { e.stopPropagation(); onAuthor(); }} className="absolute left-[49px] top-[17px] text-sm font-bold uppercase leading-[18px]">@{p.author}</button>
       <span className="absolute right-[7px] top-[11px]">
         {p.boost ? <Coin /> : <Bookmark saved={saved} onClick={onSave} />}
       </span>
-      <img src={p.image} alt={p.title} className="absolute left-[10px] top-[52px] h-[130px] w-[335px] rounded-[14px] object-cover" />
+      {p.image
+        ? <img src={p.image} alt={p.title} className="absolute left-[10px] right-[10px] top-[52px] h-[130px] w-auto rounded-[14px] object-cover" />
+        : <div className="absolute left-[10px] right-[10px] top-[52px] grid h-[130px] place-items-center rounded-[14px] bg-soft text-xs text-muted">Обложка не добавлена</div>}
       <h3 className="absolute left-[16px] right-3 top-[191px] m-0 truncate text-base font-bold uppercase leading-5">{p.title}</h3>
       <div className="absolute left-[16px] top-[216px] flex gap-[5px]">
         {p.tags.map((t) => <span key={t} className="min-w-[45px] rounded-full bg-soft px-[7px] text-center text-[10px] leading-[15px] text-muted">{t}</span>)}
@@ -90,7 +92,7 @@ export function Card({ p, market, saved, liked, onOpen, onSave, onLike, onCommen
           </div>
         )}
       </div>
-      <button onClick={(e) => { e.stopPropagation(); onOpen(); }} className={`absolute left-[261px] top-[233px] h-[25px] w-[80px] rounded-full text-[10px] font-bold uppercase ${p.boost ? "bg-ink" : "bg-soft"}`}>
+      <button onClick={(e) => { e.stopPropagation(); onOpen(); }} className={`absolute right-[10px] top-[233px] h-[25px] w-[80px] rounded-full text-[10px] font-bold uppercase ${p.boost ? "bg-ink" : "bg-soft"}`}>
         <span className={p.boost ? "grad-text" : ""}>Открыть</span>
       </button>
     </article>

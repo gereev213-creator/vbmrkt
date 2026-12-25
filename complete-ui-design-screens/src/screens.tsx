@@ -3,19 +3,15 @@ import logo from "./assets/logo.webp";
 import hero from "./assets/hero.webp";
 import bust from "./assets/bust.webp";
 import busth from "./assets/busth.webp";
-import piggy from "./assets/piggy.webp";
-import qr from "./assets/card.webp";
-import act1 from "./assets/act1.webp";
 import act2 from "./assets/act2.webp";
-import act3 from "./assets/act3.webp";
 import box from "./assets/boxtext.webp";
 import boost from "./assets/boost.webp";
 import files from "./assets/files.webp";
 import iShow from "./assets/i-show.webp";
 import iMarket from "./assets/i-market.webp";
 import iDraft from "./assets/i-draft.webp";
-import big from "./assets/project.webp";
 import heart from "./assets/i-heart.webp";
+import type { TelegramProfile } from "./api";
 import { rub, type Comment, type Project } from "./data";
 import { Back, Chevron, Chips, Coin, Header, LogoButton, PlusButton, Primary, Row } from "./ui";
 
@@ -41,7 +37,7 @@ export function Home(props: { onAdd: () => void; onHome: () => void; onTop: () =
         </button>
         <PlusButton onClick={props.onAdd} />
       </div>
-      <button onClick={props.onTop} aria-label="Топ-5 проектов недели. Смотреть" className="mx-4 block h-[200px] w-[358px] overflow-hidden rounded-[23px] shadow-[0_5px_50px_rgba(255,184,204,0.2)]">
+      <button onClick={props.onTop} aria-label="Топ-5 проектов недели. Смотреть" className="mx-4 block h-[200px] w-[calc(100%-32px)] max-w-[358px] overflow-hidden rounded-[23px] shadow-[0_5px_50px_rgba(255,184,204,0.2)]">
         <img src={hero} alt="" className="size-full" />
       </button>
       <div className="flex justify-center gap-[6px] py-3">
@@ -58,19 +54,11 @@ export function Home(props: { onAdd: () => void; onHome: () => void; onTop: () =
 const LogoMark = () => <img src={logo} alt="" className="size-full rounded-full" />;
 
 /* ---------- Профиль ---------- */
-export function Profile({ projects, activity, onHome, onAdd, onOpen, onAll, onShare, onPurchases, onFavorites, onBalance }: {
-  projects: Project[]; activity: string[]; onHome: () => void; onAdd: () => void; onOpen: (id: number) => void; onAll: () => void; onShare: () => void;
+export function Profile({ user, projects, onHome, onAdd, onOpen, onAll, onShare, onPurchases, onFavorites, onBalance }: {
+  user: TelegramProfile; projects: Project[]; onHome: () => void; onAdd: () => void; onOpen: (id: number) => void; onAll: () => void; onShare: () => void;
   onPurchases: () => void; onFavorites: () => void; onBalance: () => void;
 }) {
-  const [face, setFace] = useState(0);
-  const [all, setAll] = useState(false);
-  const feed = [
-    ...activity.map((t) => [act2, t, "Только что"]),
-    [act1, "Комментарий от @kolomna", "Сегодня, 14:20"],
-    [act2, "Ваш проект «Сервис для заказа такси» купили", "Вчера, 19:05"],
-    [act3, "@dongengry оставил реакцию вашему проекту", "12 октября, 11:40"],
-    [act3, "@tufhorry оставил реакцию вашему проекту", "10 октября, 09:15"],
-  ];
+  const displayName = [user.first_name, user.last_name].filter(Boolean).join(" ");
   return (
     <>
       <Header title="Профиль" left={<LogoButton onClick={onHome} />} right={
@@ -78,9 +66,16 @@ export function Profile({ projects, activity, onHome, onAdd, onOpen, onAll, onSh
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#060606" strokeWidth="2.4"><path d="M6 18L18 6M8 6h10v10" /></svg>
         </button>} />
       <Scroll className="pb-28">
-        <button onClick={() => setFace(1 - face)} aria-label="Перевернуть карту" className="mx-4 block h-[200px] w-[358px] overflow-hidden rounded-[23px]">
-          <img key={face} src={face ? qr : piggy} alt={face ? "Gereev, @cuesoul, 3 проекта" : "Мой баланс: 56 000 ₽"} className="anim-fade size-full" />
-        </button>
+          <div className="mx-4 flex min-h-[150px] items-center gap-4 rounded-[23px] bg-ink p-5 text-white">
+            {user.photo_url
+              ? <img src={user.photo_url} alt="" className="size-16 shrink-0 rounded-full object-cover" />
+              : <span className="grid size-16 shrink-0 place-items-center rounded-full bg-white/15 text-2xl font-black">{user.first_name[0]?.toUpperCase()}</span>}
+            <div className="min-w-0">
+              <h2 className="m-0 truncate text-xl font-black">{displayName || "Пользователь Telegram"}</h2>
+              <p className="m-0 mt-1 truncate text-sm text-white/75">{user.username ? `@${user.username}` : `Telegram ID: ${user.id}`}</p>
+              {user.username && <p className="m-0 mt-1 truncate text-[10px] text-white/60">ID: {user.id}</p>}
+            </div>
+          </div>
         <div className="mt-4"><Section title="Мои проекты" action="Все" onClick={onAll} /></div>
         <div className="noscroll mt-3 flex gap-[13px] overflow-x-auto px-4 pb-2">
           <button aria-label="Добавить проект" onClick={onAdd} className="grad-border h-[112px] w-[76px] shrink-0 rounded-[20px] text-3xl font-normal text-[#ff78a8]">+</button>
@@ -94,17 +89,8 @@ export function Profile({ projects, activity, onHome, onAdd, onOpen, onAll, onSh
         <div className="mx-4 mb-4 mt-1 rounded-3xl bg-white py-1 shadow-card">
           <Row icon={iMarket} title="Мои покупки" sub="Всё, что вы купили" onClick={onPurchases} />
           <Row icon={iShow} title="Избранное" sub="Сохранённые проекты" onClick={onFavorites} />
-          <Row icon={act2} title="Баланс и вывод" sub="Вывести деньги с продаж" onClick={onBalance} />
+          <Row icon={act2} title="Баланс и вывод" sub="После подключения оплаты" onClick={onBalance} />
         </div>
-        <div className="mt-3"><Section title="Последняя активность" action={all ? "Свернуть" : "Все"} onClick={() => setAll(!all)} /></div>
-        <ul className="mx-4 mt-3 list-none rounded-3xl bg-white p-4 shadow-card">
-          {(all ? feed : feed.slice(0, 4)).map(([icon, text, time], i) => (
-            <li key={i} className="flex gap-3 py-[5px]">
-              <img src={icon} alt="" className="size-9 rounded-full" />
-              <div><b className="block text-sm leading-[18px]">{text}</b><span className="text-[10px] font-bold text-muted">{time}</span></div>
-            </li>
-          ))}
-        </ul>
       </Scroll>
     </>
   );
@@ -134,14 +120,10 @@ export function ProjectScreen({ p, market, bought, onBack, onBuy, onGo, onCommen
       <Scroll className="-mt-[5px]">
         <div className="flex min-h-full flex-col">
           <ProjectHead p={p} onAuthor={onAuthor} />
-          {p.id === 1 ? (
-            <img src={big} alt={p.title} className="mx-4 mt-5 h-[270px] w-[359px] shrink-0 rounded-[26px]" />
-          ) : (
-  <div className={`relative mx-4 mt-5 h-[270px] shrink-0 overflow-hidden rounded-[26px] ${p.boost ? "grad-border shadow-[0_5px_20px_rgba(255,120,168,0.2)]" : "bg-white shadow-card"}`}>
-              <img src={p.image} alt={p.title} className="size-full object-contain" />
-              {p.boost && <Coin className="absolute right-2 top-2" />}
-            </div>
-          )}
+          <div className={`relative mx-4 mt-5 h-[270px] shrink-0 overflow-hidden rounded-[26px] ${p.boost ? "grad-border shadow-[0_5px_20px_rgba(255,120,168,0.2)]" : "bg-white shadow-card"}`}>
+            {p.image ? <img src={p.image} alt={p.title} className="size-full object-contain" /> : <div className="grid size-full place-items-center text-sm text-muted">Обложка не добавлена</div>}
+            {p.boost && <Coin className="absolute right-2 top-2" />}
+          </div>
           <div className="mx-4 mt-5 rounded-3xl bg-white px-4 py-3 shadow-card">
             <b className="text-sm">О проекте</b>
             <p className="m-0 mt-1 whitespace-pre-line text-[10px] font-bold leading-[13px] text-muted">{p.desc}</p>
@@ -159,7 +141,7 @@ export function ProjectScreen({ p, market, bought, onBack, onBuy, onGo, onCommen
           <div className="mt-auto p-4 pb-[26px]">
             {market && !bought ? (
               <div className="relative">
-                <p className="m-0 mb-3 text-center text-[10px] text-muted">Файлы проекта будут доступны после оплаты</p>
+                <p className="m-0 mb-3 text-center text-[10px] text-muted">Покупка станет доступна после подключения оплаты</p>
                 <img src={files} alt="" className="pointer-events-none absolute -left-10 -top-12 w-[120px]" />
                 <div className="rounded-3xl bg-[#b69cff] p-4 text-white shadow-card">
                   <b className="block text-[10px]">ИТОГО</b>
@@ -178,7 +160,7 @@ export function ProjectScreen({ p, market, bought, onBack, onBuy, onGo, onCommen
 }
 
 /* ---------- Комментарии ---------- */
-export function Comments({ p, list, onBack, onAdd, onLike, onAuthor }: { p: Project; list: Comment[]; onBack: () => void; onAdd: (t: string) => void; onLike: (id: number) => void; onAuthor: () => void }) {
+export function Comments({ p, list, loading, onBack, onAdd, onLike, onAuthor }: { p: Project; list: Comment[]; loading: boolean; onBack: () => void; onAdd: (t: string) => void; onLike: (id: number) => void; onAuthor: () => void }) {
   const [text, setText] = useState("");
   return (
     <>
@@ -186,6 +168,8 @@ export function Comments({ p, list, onBack, onAdd, onLike, onAuthor }: { p: Proj
       <Scroll className="-mt-[5px]">
         <ProjectHead p={p} onAuthor={onAuthor} />
         <h3 className="mx-[15px] mb-5 mt-5 text-base font-bold">Комментарии: {list.length}</h3>
+        {loading && <p className="mx-4 text-sm text-muted">Загружаем комментарии…</p>}
+        {!loading && !list.length && <p className="mx-4 text-sm text-muted">Пока нет комментариев. Будьте первым.</p>}
         <div className="flex flex-col gap-[9px] px-[15px] pb-4">
           {list.map((c) => (
             <article key={c.id} className="flex gap-3 rounded-3xl bg-white px-4 py-3 shadow-card">
@@ -223,7 +207,7 @@ export function Add({ drafts, onBack, onPick, onDraft, onRemove }: {
     <>
       <Header title="Размещение" left={<Back onClick={onBack} />} />
       <Scroll>
-        <img src={box} alt="Размести проект" className="mx-4 block h-[198px] w-[358px] rounded-[23px] bg-ink object-cover shadow-[0_5px_50px_rgba(255,184,204,0.2)]" />
+        <img src={box} alt="Размести проект" className="mx-4 block h-[198px] w-[calc(100%-32px)] max-w-[358px] rounded-[23px] bg-ink object-cover shadow-[0_5px_50px_rgba(255,184,204,0.2)]" />
         <h2 className="mx-[15px] mb-[26px] mt-[26px] text-base font-bold">Куда разместить</h2>
         <div className="mx-[15px] rounded-3xl bg-white py-1 shadow-card">
           <Row icon={iShow} title="На витрину" sub="Покажи проект сообществу" onClick={() => onPick(false)} />
@@ -309,8 +293,7 @@ export function Form({ market, initial, onBack, onSubmit, onSave }: { market: bo
 }
 
 /* ---------- Оплата, спасибо, буст ---------- */
-export function Pay({ price, what, onBack, onPay }: { price: number; what: string; onBack: () => void; onPay: () => void }) {
-  const [method, setMethod] = useState("СБП");
+export function Pay({ price, what, onBack }: { price: number; what: string; onBack: () => void }) {
   return (
     <>
       <Header title="Оплата" left={<Back onClick={onBack} />} />
@@ -318,18 +301,12 @@ export function Pay({ price, what, onBack, onPay }: { price: number; what: strin
         <b className="text-sm">За что платите</b>
         <p className="m-0 mt-1 text-[10px] font-bold text-muted">{what}</p>
       </div>
-      <h2 className="mx-[15px] mb-3 mt-[26px] text-base font-bold">Способ оплаты</h2>
-      <div className="mx-4 flex flex-col gap-[10px]">
-        {["СБП", "Банковская карта"].map((m) => (
-          <button key={m} aria-pressed={method === m} onClick={() => setMethod(m)} className={`flex h-[60px] items-center justify-between rounded-3xl px-4 text-sm font-bold ${method === m ? "grad-border" : "border-2 border-transparent bg-white shadow-card"}`}>
-            {m}
-            <i className={`size-4 rounded-full ${method === m ? "border-4 border-solid border-ink bg-white" : "bg-soft"}`} />
-          </button>
-        ))}
+      <div className="mx-4 mt-5 rounded-3xl bg-white p-4 text-sm leading-5 text-muted shadow-card">
+        Оплата ещё не подключена. Деньги не списываются, покупки и бусты пока недоступны.
       </div>
       <div className="mx-4 mb-[26px] mt-auto rounded-3xl bg-white p-4 shadow-card">
         <div className="mb-4 flex items-center justify-between"><b className="text-[10px]">ИТОГО</b><b className="text-3xl">{rub(price)}</b></div>
-        <Primary onClick={onPay}>Оплатить</Primary>
+        <button disabled className="h-12 w-full rounded-full bg-muted text-sm font-bold uppercase text-white opacity-60">Оплата скоро появится</button>
       </div>
     </>
   );
@@ -343,7 +320,7 @@ export function Thanks({ onBack, onHome, onPurchases }: { onBack: () => void; on
         <div className="grid size-[150px] place-items-center rounded-full bg-gradient-to-bl from-[#ffc738] via-[#ff78a8] to-[#9fb5ff] shadow-card">
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3"><path d="M5 13l5 5L19 6" /></svg>
         </div>
-        <h2 className="mb-3 mt-5 whitespace-nowrap text-2xl font-black">СПАСИБО ЗА ОПЛАТУ</h2>
+        <h2 className="mb-3 mt-5 text-center text-2xl font-black">{onPurchases ? "СПАСИБО ЗА ПОКУПКУ" : "ПРОЕКТ ОПУБЛИКОВАН"}</h2>
         {onPurchases && <Primary className="mb-2" onClick={onPurchases}>Мои покупки</Primary>}
         <Primary onClick={onHome}>На главную</Primary>
       </div>
@@ -351,14 +328,14 @@ export function Thanks({ onBack, onHome, onPurchases }: { onBack: () => void; on
   );
 }
 
-export function Boost({ onBack, onBuy }: { onBack: () => void; onBuy: () => void }) {
+export function Boost({ onBack }: { onBack: () => void }) {
   const tile = "rounded-3xl p-5 text-base font-bold leading-5 shadow-card h-[99px] box-border flex items-end";
   return (
     <>
       <Header title={<span className="flex items-center gap-2">Вай<img src={busth} alt="Буст" className="h-[30px]" /></span>} left={<Back onClick={onBack} />} />
       <Scroll>
         <div className="flex min-h-full flex-col px-4">
-          <img src={boost} alt="Выведи свой проект в топ" className="h-[200px] w-[358px] shrink-0 rounded-[23px]" />
+          <img src={boost} alt="Выведи свой проект в топ" className="h-[200px] w-full max-w-[358px] shrink-0 rounded-[23px]" />
           <div className={`${tile} mt-[19px] shrink-0 !items-center bg-ink pr-20 text-white`}>Уникальное оформление проекта</div>
           <div className="mt-[10px] grid shrink-0 grid-cols-2 gap-[10px]">
             <div className={`${tile} bg-white`}>Дополнительный трафик</div>
@@ -366,8 +343,8 @@ export function Boost({ onBack, onBuy }: { onBack: () => void; onBuy: () => void
           </div>
           <div className="mb-[30px] mt-auto pt-4">
             <div className="rounded-3xl bg-[#ff78a8] p-4 text-white shadow-card">
-              <div className="mb-4 flex items-center justify-between"><b className="text-[10px]">ИТОГО</b><b className="text-3xl">990 ₽</b></div>
-              <Primary onClick={onBuy}>Вывести в топ</Primary>
+              <div className="mb-4 flex items-center justify-between"><b className="text-sm">Оплата буста пока не подключена</b></div>
+              <button disabled className="h-12 w-full rounded-full bg-ink text-sm font-bold uppercase text-white opacity-60">Буст скоро появится</button>
             </div>
           </div>
         </div>
