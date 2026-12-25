@@ -10,6 +10,7 @@ function signedInitData(userId = 1234) {
   const params = new URLSearchParams({
     auth_date: String(now),
     user: JSON.stringify({ id: userId, first_name: "Test" }),
+    signature: "telegram-signature",
   });
   const dataCheckString = [...params.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
@@ -34,6 +35,9 @@ test("rejects tampered and expired Telegram data", async () => {
   const tampered = new URLSearchParams(signedInitData());
   tampered.set("user", JSON.stringify({ id: 9999 }));
   await assert.rejects(verifyTelegramInitData(tampered.toString(), token, now), /hash does not match/);
+  const signatureTampered = new URLSearchParams(signedInitData());
+  signatureTampered.set("signature", "changed");
+  await assert.rejects(verifyTelegramInitData(signatureTampered.toString(), token, now), /hash does not match/);
   await assert.rejects(verifyTelegramInitData(signedInitData(), token, now + 86_401), /expired/);
   await assert.rejects(verifyTelegramInitData(`${signedInitData()}&user=duplicate`, token, now), /duplicate fields/);
 });
